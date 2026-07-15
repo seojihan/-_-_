@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>声调 사냥 — 성조 사냥 게임</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink: #12141c;
+    --panel: #1b1e2b;
+    --panel-2: #232739;
+    --line: #333750;
+    --coral: #ff4d5e;
+    --coral-dim: #ff4d5e33;
+    --gold: #ffb648;
+    --gold-dim: #ffb64833;
+    --text: #f4f2ec;
+    --text-dim: #9a9db3;
+    --good: #4ade80;
+    --bad: #ff4d5e;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; padding:0; height:100%;
+    background: var(--ink);
+    color: var(--text);
+    font-family:'Noto Sans KR', sans-serif;
+    overflow:hidden;
+    -webkit-tap-highlight-color: transparent;
+    user-select:none;
+  }
+  #app{
+    position:relative;
+    width:100%; height:100vh;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .screen{
+    position:absolute; inset:0;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding: 24px;
+    opacity:0; pointer-events:none;
+    transition: opacity .35s ease;
+  }
+  .screen.active{ opacity:1; pointer-events:auto; }
+
+  .eyebrow{
+    font-family:'Chakra Petch', sans-serif;
+    letter-spacing: 0.28em;
+    font-size: 13px;
+    color: var(--coral);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  /* ---- staff reset button ---- */
+  #staffReset{
+    position:absolute; top:14px; right:14px;
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--text-dim);
+    font-family:'Noto Sans KR', sans-serif;
+    font-size: 12px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor:pointer;
+    z-index: 50;
+  }
+  #staffReset:hover{ border-color: var(--coral); color: var(--text); }
+
+  /* ================= IDLE ================= */
+  #idle .hero-wave{
+    width: min(80vw, 520px);
+    height: 140px;
+    margin-bottom: 8px;
+  }
+  #idle h1{
+    font-family:'Chakra Petch', sans-serif;
+    font-weight: 700;
+    font-size: clamp(32px, 6vw, 52px);
+    margin: 6px 0 4px;
+    letter-spacing: -0.01em;
+  }
+  #idle h1 span{ color: var(--coral); }
+  #idle p.sub{
+    color: var(--text-dim);
+    font-size: 16px;
+    margin: 0 0 34px;
+    text-align:center;
+    max-width: 420px;
+    line-height:1.5;
+  }
+  .tap-pill{
+    font-family:'Chakra Petch', sans-serif;
+    font-weight:600;
+    font-size: 15px;
+    letter-spacing: 0.06em;
+    padding: 16px 40px;
+    border-radius: 999px;
+    background: var(--coral);
+    color: #1b0b0d;
+    box-shadow: 0 0 0 0 var(--coral-dim);
+    animation: pulse 1.8s ease-in-out infinite;
+  }
+  .voice-status{
+    margin-top: 26px;
+    font-family:'Chakra Petch', sans-serif;
+    font-size: 12px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    color: var(--text-dim);
+    max-width: 90vw;
+    text-align: center;
+    line-height: 1.5;
+  }
+  .voice-status.good{ border-color: var(--good); color: var(--good); }
+  .voice-status.bad{ border-color: var(--bad); color: var(--bad); }
+  @keyframes pulse{
+    0%   { box-shadow: 0 0 0 0 var(--coral-dim); transform: scale(1); }
+    50%  { box-shadow: 0 0 0 18px transparent; transform: scale(1.035); }
+    100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); }
+  }
+
+  /* ================= LEGEND (shown small on game screens) ================= */
+  .legend-strip{
+    display:flex; gap:10px; margin-bottom: 22px; flex-wrap:wrap; justify-content:center;
+  }
+  .legend-chip{
+    display:flex; align-items:center; gap:6px;
+    background: var(--panel);
+    border:1px solid var(--line);
+    padding: 6px 10px 6px 6px;
+    border-radius: 999px;
+    font-size: 11px;
+    color: var(--text-dim);
+    font-family:'Chakra Petch', sans-serif;
+  }
+  .legend-chip svg{ width:26px; height:16px; }
+
+  /* ================= GAME ================= */
+  #game .topbar{
+    width: min(92vw, 640px);
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom: 18px;
+  }
+  .round-dots{ display:flex; gap:8px; }
+  .round-dot{
+    width:10px; height:10px; border-radius:50%;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+  }
+  .round-dot.done{ background: var(--gold); border-color: var(--gold); }
+  .round-dot.current{ background: var(--coral); border-color: var(--coral); }
+
+  .combo-badge{
+    font-family:'Chakra Petch', sans-serif;
+    font-size: 13px;
+    color: var(--gold);
+    opacity:0;
+    transition: opacity .2s;
+  }
+  .combo-badge.show{ opacity:1; }
+
+  .timerbar-track{
+    width: min(92vw, 640px);
+    height: 6px;
+    background: var(--panel-2);
+    border-radius: 999px;
+    overflow:hidden;
+    margin-bottom: 30px;
+  }
+  .timerbar-fill{
+    height:100%;
+    background: linear-gradient(90deg, var(--gold), var(--coral));
+    width:100%;
+    transform-origin: left;
+  }
+
+  .replay-btn{
+    display:flex; align-items:center; gap:10px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    color: var(--text);
+    font-family:'Chakra Petch', sans-serif;
+    font-size: 15px;
+    padding: 14px 26px;
+    border-radius: 14px;
+    cursor:pointer;
+    margin-bottom: 40px;
+    transition: border-color .15s, transform .1s;
+  }
+  .replay-btn:active{ transform: scale(0.97); }
+  .replay-btn:hover{ border-color: var(--coral); }
+  .replay-btn svg{ width:20px; height:20px; }
+
+  .tone-grid{
+    display:grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    width: min(92vw, 560px);
+  }
+  .tone-btn{
+    background: var(--panel);
+    border: 2px solid var(--line);
+    border-radius: 18px;
+    padding: 18px 10px 14px;
+    display:flex; flex-direction:column; align-items:center; gap:8px;
+    cursor:pointer;
+    transition: border-color .12s, transform .08s, background .12s;
+  }
+  .tone-btn:active{ transform: scale(0.96); }
+  .tone-btn:hover{ border-color: var(--text-dim); }
+  .tone-btn svg{ width: 100px; height: 56px; }
+  .tone-btn .label{
+    font-family:'Chakra Petch', sans-serif;
+    font-size: 14px;
+    color: var(--text-dim);
+  }
+  .tone-btn.correct{ border-color: var(--good); background: #4ade8022; }
+  .tone-btn.wrong{ border-color: var(--bad); background: #ff4d5e22; }
+  .tone-btn.disabled{ pointer-events:none; opacity: 0.55; }
+  .tone-btn.correct .label, .tone-btn.correct{ }
+
+  /* ================= RESULT ================= */
+  #result .medal{
+    font-family:'Chakra Petch', sans-serif;
+    color: var(--gold);
+    font-size: 15px;
+    letter-spacing: 0.1em;
+    margin-bottom: 6px;
+  }
+  #result .word-card{
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    padding: 34px 46px;
+    display:flex; flex-direction:column; align-items:center;
+    margin: 18px 0 26px;
+    min-width: min(80vw, 340px);
+  }
+  #result .hanzi{
+    font-size: clamp(64px, 14vw, 96px);
+    font-weight: 900;
+    line-height:1;
+    margin-bottom: 6px;
+    color: var(--text);
+  }
+  #result .pinyin{
+    font-family:'Chakra Petch', sans-serif;
+    font-size: 22px;
+    color: var(--coral);
+    margin-bottom: 10px;
+    letter-spacing: 0.02em;
+  }
+  #result .meaning{
+    font-size: 16px;
+    color: var(--text-dim);
+  }
+  #result .instruction{
+    text-align:center;
+    max-width: 380px;
+    line-height:1.6;
+    color: var(--text);
+    font-size: 17px;
+    margin-bottom: 30px;
+  }
+  #result .instruction b{ color: var(--gold); }
+  .replay-word-btn{
+    background:none; border:1px solid var(--line); color:var(--text-dim);
+    font-family:'Chakra Petch', sans-serif; font-size:13px;
+    padding: 8px 16px; border-radius: 999px; cursor:pointer; margin-bottom: 22px;
+  }
+  .replay-word-btn:hover{ border-color: var(--gold); color:var(--text); }
+
+  .restart-btn{
+    font-family:'Chakra Petch', sans-serif;
+    font-weight: 600;
+    font-size: 14px;
+    letter-spacing: 0.04em;
+    color: var(--text-dim);
+    background: transparent;
+    border: 1px solid var(--line);
+    padding: 12px 28px;
+    border-radius: 999px;
+    cursor:pointer;
+  }
+  .restart-btn:hover{ border-color: var(--text-dim); color: var(--text); }
+
+  @media (prefers-reduced-motion: reduce){
+    .tap-pill{ animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <button id="staffReset" title="스태프용 강제 초기화">⟲ 처음으로</button>
+
+  <!-- ============ IDLE SCREEN ============ -->
+  <div class="screen active" id="idle">
+    <svg class="hero-wave" viewBox="0 0 520 140" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path id="idleCurve1" d="M20 60 Q 140 10, 260 60 T 500 60" stroke="#ff4d5e" stroke-width="6" stroke-linecap="round" fill="none" opacity="0.9"/>
+      <path id="idleCurve2" d="M20 100 Q 140 130, 260 90 T 500 40" stroke="#ffb648" stroke-width="6" stroke-linecap="round" fill="none" opacity="0.55"/>
+    </svg>
+    <div class="eyebrow">TONE HUNT · 声调狩猎</div>
+    <h1>성조 <span>사냥</span></h1>
+    <p class="sub">소리를 듣고, 어울리는 성조 모양을 찾아라.<br>중국어를 몰라도 괜찮아요 — 귀로만 승부합니다.</p>
+    <div class="tap-pill">화면을 터치해서 시작</div>
+    <div class="voice-status" id="voiceStatus">🔊 음성 확인 중…</div>
+  </div>
+
+  <!-- ============ GAME SCREEN ============ -->
+  <div class="screen" id="game">
+    <div class="topbar">
+      <div class="round-dots" id="roundDots"></div>
+      <div class="combo-badge" id="comboBadge">COMBO ×2</div>
+    </div>
+    <div class="timerbar-track"><div class="timerbar-fill" id="timerFill"></div></div>
+
+    <button class="replay-btn" id="replayBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+      <span id="replayLabel">소리 다시 듣기</span>
+    </button>
+
+    <div class="tone-grid" id="toneGrid"></div>
+  </div>
+
+  <!-- ============ RESULT SCREEN ============ -->
+  <div class="screen" id="result">
+    <div class="medal" id="scoreLine">3 / 3 정확!</div>
+    <div class="legend-strip" style="margin-bottom:2px;">
+      <span style="font-size:13px;color:var(--text-dim);">오늘의 한마디</span>
+    </div>
+    <div class="word-card">
+      <div class="hanzi" id="finalHanzi">你好</div>
+      <div class="pinyin" id="finalPinyin">nǐ hǎo</div>
+      <div class="meaning" id="finalMeaning">뜻: 안녕</div>
+    </div>
+    <button class="replay-word-btn" id="replayWordBtn">🔊 발음 다시 듣기</button>
+    <div class="instruction">화면의 발음 그대로, <b>선생님께 크게 말해보세요!</b><br>간식을 받을 수 있어요 🍬</div>
+    <button class="restart-btn" id="restartBtn">처음 화면으로</button>
+  </div>
+
+</div>
+
+<script>
+(function(){
+
+  // ---------- Tone curve SVG paths ----------
+  function toneSVG(tone, size){
+    const w = 100, h = 56, pad=10;
+    const paths = {
+      1: `M${pad} ${h/2} L${w-pad} ${h/2}`,                                  // flat (1st tone)
+      2: `M${pad} ${h-pad} L${w-pad} ${pad}`,                                // rising (2nd tone)
+      3: `M${pad} ${h/2-6} Q ${w/2} ${h-6}, ${w-pad} ${pad+4}`,              // dip then rise (3rd tone)
+      4: `M${pad} ${pad} L${w-pad} ${h-pad}`                                 // falling (4th tone)
+    };
+    return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">
+      <path d="${paths[tone]}" stroke="currentColor" stroke-width="7" stroke-linecap="round" fill="none"/>
+      <circle cx="${tone===2?w-pad:(tone===3?w-pad:(tone===4?w-pad:w-pad))}" cy="${tone===1?h/2:(tone===2?pad:(tone===3?pad+4:h-pad))}" r="5" fill="currentColor"/>
+    </svg>`;
+  }
+
+  // ---------- Word banks ----------
+  const toneWordBank = [
+    {hanzi:'妈', pinyin:'mā', tone:1, meaning:'엄마'},
+    {hanzi:'天', pinyin:'tiān', tone:1, meaning:'하늘'},
+    {hanzi:'花', pinyin:'huā', tone:1, meaning:'꽃'},
+    {hanzi:'猫', pinyin:'māo', tone:1, meaning:'고양이'},
+    {hanzi:'麻', pinyin:'má', tone:2, meaning:'마(삼베)'},
+    {hanzi:'学', pinyin:'xué', tone:2, meaning:'배우다'},
+    {hanzi:'人', pinyin:'rén', tone:2, meaning:'사람'},
+    {hanzi:'来', pinyin:'lái', tone:2, meaning:'오다'},
+    {hanzi:'马', pinyin:'mǎ', tone:3, meaning:'말(동물)'},
+    {hanzi:'你', pinyin:'nǐ', tone:3, meaning:'너'},
+    {hanzi:'好', pinyin:'hǎo', tone:3, meaning:'좋다'},
+    {hanzi:'水', pinyin:'shuǐ', tone:3, meaning:'물'},
+    {hanzi:'骂', pinyin:'mà', tone:4, meaning:'욕하다'},
+    {hanzi:'大', pinyin:'dà', tone:4, meaning:'크다'},
+    {hanzi:'谢', pinyin:'xiè', tone:4, meaning:'감사하다'},
+    {hanzi:'再', pinyin:'zài', tone:4, meaning:'다시'}
+  ];
+
+  const finalWordBank = [
+    {hanzi:'再见', pinyin:'zài jiàn', meaning:'뜻: 잘가'},
+    {hanzi:'谢谢', pinyin:'xiè xie', meaning:'뜻: 고마워'},
+    {hanzi:'不客气', pinyin:'bú kè qi', meaning:'뜻: 천만에요'},
+    {hanzi:'加油', pinyin:'jiā yóu', meaning:'뜻: 화이팅'},
+    {hanzi:'朋友', pinyin:'péng you', meaning:'뜻: 친구'},
+    {hanzi:'做菜', pinyin:'zuò cài', meaning:'뜻: 요리'},
+    {hanzi:'喝茶', pinyin:'hē chá', meaning:'뜻: 차를 마시다'},
+    {hanzi:'看', pinyin:'kàn', meaning:'뜻: 보다'},
+    {hanzi:'漂亮', pinyin:'piào liang', meaning:'뜻: 예쁘다'},
+    {hanzi:'韩国', pinyin:'hán guó', meaning:'뜻: 한국'}
+  ];
+
+  // ---------- State ----------
+  let currentRound = 0;
+  const TOTAL_ROUNDS = 3;
+  let roundWords = [];
+  let correctCount = 0;
+  let combo = 0;
+  let timerInterval = null;
+  const ROUND_SECONDS = 10;
+
+  // ---------- Screen helpers ----------
+  const screens = { idle: document.getElementById('idle'), game: document.getElementById('game'), result: document.getElementById('result') };
+  function showScreen(name){
+    Object.values(screens).forEach(s=>s.classList.remove('active'));
+    screens[name].classList.add('active');
+  }
+
+  // ---------- Speech ----------
+  let voiceReady = false;
+  let zhVoice = null;
+  function pickVoice(){
+    const voices = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+    // Search broadly: some systems report zh-CN, some cmn-Hans-CN, some just include "Chinese"/"Mandarin" in the name
+    zhVoice = voices.find(v => /^zh(-|_)/i.test(v.lang))
+           || voices.find(v => /cmn|zh/i.test(v.lang))
+           || voices.find(v => /chinese|mandarin|普通话|中文/i.test(v.name))
+           || null;
+    voiceReady = true;
+    updateVoiceStatus();
+  }
+  if (window.speechSynthesis){
+    pickVoice();
+    speechSynthesis.onvoiceschanged = pickVoice;
+    // Some browsers (Chrome) populate voices async on a delay even after onvoiceschanged; poll briefly as a safety net.
+    let tries = 0;
+    const poll = setInterval(()=>{
+      tries++;
+      pickVoice();
+      if (zhVoice || tries > 10) clearInterval(poll);
+    }, 300);
+  } else {
+    voiceReady = true;
+  }
+
+  function updateVoiceStatus(){
+    const badge = document.getElementById('voiceStatus');
+    if (!badge) return;
+    if (!window.speechSynthesis){
+      badge.textContent = '⚠ 이 브라우저는 음성 합성을 지원하지 않아요. Chrome을 사용해주세요.';
+      badge.className = 'voice-status bad';
+    } else if (zhVoice){
+      badge.textContent = `🔊 중국어 음성 준비됨 (${zhVoice.name})`;
+      badge.className = 'voice-status good';
+    } else {
+      badge.textContent = '⚠ 중국어 음성이 설치되어 있지 않아요 — 발음이 영어식으로 재생될 수 있어요. 설정 안내를 확인하세요.';
+      badge.className = 'voice-status bad';
+    }
+  }
+
+  function speak(text){
+    if (!window.speechSynthesis) return;
+    if (!zhVoice){
+      // last-chance re-check in case voices loaded late
+      pickVoice();
+    }
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-CN';
+    if (zhVoice) { u.voice = zhVoice; u.lang = zhVoice.lang; }
+    u.rate = 0.85;
+    speechSynthesis.speak(u);
+  }
+
+  // ---------- Idle ----------
+  document.getElementById('idle').addEventListener('click', startGame);
+
+  function startGame(){
+    currentRound = 0;
+    correctCount = 0;
+    combo = 0;
+    // pick 3 random distinct words, try to cover different tones for variety
+    roundWords = shuffle([...toneWordBank]).slice(0, TOTAL_ROUNDS);
+    showScreen('game');
+    renderRoundDots();
+    nextRound();
+  }
+
+  function shuffle(arr){
+    for (let i = arr.length -1; i>0; i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [arr[i],arr[j]] = [arr[j],arr[i]];
+    }
+    return arr;
+  }
+
+  function renderRoundDots(){
+    const el = document.getElementById('roundDots');
+    el.innerHTML = '';
+    for (let i=0;i<TOTAL_ROUNDS;i++){
+      const d = document.createElement('div');
+      d.className = 'round-dot';
+      el.appendChild(d);
+    }
+    updateRoundDots();
+  }
+  function updateRoundDots(){
+    const dots = document.querySelectorAll('.round-dot');
+    dots.forEach((d,i)=>{
+      d.classList.remove('done','current');
+      if (i < currentRound) d.classList.add('done');
+      else if (i === currentRound) d.classList.add('current');
+    });
+  }
+
+  function nextRound(){
+    if (currentRound >= TOTAL_ROUNDS){
+      finishGame();
+      return;
+    }
+    updateRoundDots();
+    const word = roundWords[currentRound];
+    renderToneGrid(word);
+    document.getElementById('comboBadge').classList.remove('show');
+    speak(word.hanzi);
+    startTimer();
+  }
+
+  function renderToneGrid(word){
+    const grid = document.getElementById('toneGrid');
+    grid.innerHTML = '';
+    [1,2,3,4].forEach(t=>{
+      const btn = document.createElement('div');
+      btn.className = 'tone-btn';
+      btn.innerHTML = toneSVG(t) + `<div class="label">${t}성</div>`;
+      btn.addEventListener('click', ()=> handleAnswer(t, word, btn));
+      grid.appendChild(btn);
+    });
+  }
+
+  document.getElementById('replayBtn').addEventListener('click', ()=>{
+    const word = roundWords[currentRound];
+    if (word) speak(word.hanzi);
+  });
+
+  function startTimer(){
+    clearInterval(timerInterval);
+    const fill = document.getElementById('timerFill');
+    fill.style.transition = 'none';
+    fill.style.transform = 'scaleX(1)';
+    // force reflow
+    void fill.offsetWidth;
+    fill.style.transition = `transform ${ROUND_SECONDS}s linear`;
+    fill.style.transform = 'scaleX(0)';
+    fill.style.transformOrigin = 'left';
+    timerInterval = setTimeout(()=>{
+      // time's up -> treat as auto miss, move on
+      const buttons = document.querySelectorAll('.tone-btn');
+      buttons.forEach(b=>b.classList.add('disabled'));
+      combo = 0;
+      setTimeout(()=>{ currentRound++; nextRound(); }, 500);
+    }, ROUND_SECONDS*1000);
+  }
+
+  function handleAnswer(chosenTone, word, btnEl){
+    clearInterval(timerInterval);
+    clearTimeout(timerInterval);
+    const buttons = document.querySelectorAll('.tone-btn');
+    buttons.forEach(b=>b.classList.add('disabled'));
+
+    const isCorrect = chosenTone === word.tone;
+    if (isCorrect){
+      btnEl.classList.add('correct');
+      correctCount++;
+      combo++;
+      if (combo >= 2){
+        const badge = document.getElementById('comboBadge');
+        badge.textContent = `COMBO ×${combo}`;
+        badge.classList.add('show');
+      }
+    } else {
+      btnEl.classList.add('wrong');
+      buttons.forEach(b=>{
+        const label = b.querySelector('.label').textContent;
+        if (label === `${word.tone}성`) b.classList.add('correct');
+      });
+      combo = 0;
+    }
+
+    setTimeout(()=>{
+      currentRound++;
+      nextRound();
+    }, 850);
+  }
+
+  function finishGame(){
+    document.getElementById('scoreLine').textContent = `${correctCount} / ${TOTAL_ROUNDS} 정확!`;
+    const finalWord = finalWordBank[Math.floor(Math.random()*finalWordBank.length)];
+    document.getElementById('finalHanzi').textContent = finalWord.hanzi;
+    document.getElementById('finalPinyin').textContent = finalWord.pinyin;
+    document.getElementById('finalMeaning').textContent = finalWord.meaning;
+    showScreen('result');
+    setTimeout(()=> speak(finalWord.hanzi), 400);
+
+    document.getElementById('replayWordBtn').onclick = ()=> speak(finalWord.hanzi);
+
+    // auto-return to idle after a while if staff doesn't intervene
+    clearTimeout(window._autoReset);
+    window._autoReset = setTimeout(()=> showScreen('idle'), 25000);
+  }
+
+  document.getElementById('restartBtn').addEventListener('click', ()=>{
+    clearTimeout(window._autoReset);
+    showScreen('idle');
+  });
+
+  document.getElementById('staffReset').addEventListener('click', (e)=>{
+    e.stopPropagation();
+    clearInterval(timerInterval);
+    clearTimeout(timerInterval);
+    clearTimeout(window._autoReset);
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    showScreen('idle');
+  });
+
+  // idle hero curve gentle animation
+  let t0 = Date.now();
+  function animateIdle(){
+    if (!screens.idle.classList.contains('active')) { requestAnimationFrame(animateIdle); return; }
+    const t = (Date.now()-t0)/1000;
+    const c1 = document.getElementById('idleCurve1');
+    const c2 = document.getElementById('idleCurve2');
+    if (c1) c1.setAttribute('transform', `translate(0, ${Math.sin(t*1.2)*6})`);
+    if (c2) c2.setAttribute('transform', `translate(0, ${Math.cos(t*1.0)*8})`);
+    requestAnimationFrame(animateIdle);
+  }
+  requestAnimationFrame(animateIdle);
+
+})();
+</script>
+</body>
+</html>
